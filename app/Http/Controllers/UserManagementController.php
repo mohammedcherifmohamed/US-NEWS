@@ -1,0 +1,144 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use App\Notifications\QueuedUserInviteNotification;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class UserManagementController extends Controller
+{
+    public function index(): View
+    {
+        $users = User::orderBy('id')->get();
+
+        return view('users.index', compact('users'));
+    }
+
+    public function create(): View
+    {
+        $roles = User::ROLES;
+
+        return view('users.create', compact('roles'));
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'role' => ['required', Rule::in(User::ROLES)],
+            'setup_mode' => ['required', 'in:password,invite'],
+            'password' => ['required_if:setup_mode,password', 'nullable', 'string', 'min:8', 'confirmed'],
+        ], [
+            'name.required' => 'Le nom est requis.',
+            'email.required' => 'L\'adresse email est requise.',
+            'email.email' => 'Veuillez saisir une adresse email valide.',
+            'email.unique' => 'Cette adresse email est déjà utilisée.',
+            'role.required' => 'Le rôle est requis.',
+            'password.required_if' => 'Le mot de passe est requis.',
+            'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
+            'password.confirmed' => 'La confirmation du mot de passe ne correspond pas.',
+        ]);
+
+        $isInvite = $validated['setup_mode'] === 'invite';
+
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'] ?? null,
+            'role' => $validated['role'],
+            'status' => User::STATUS_ACTIVE,
+            'password' => $isInvite ? Str::random(32) : $validated['password'],
+        ]);
+        $user->syncRoles([$user->role]);
+
+        if ($isInvite) {
+            $token = Password::createToken($user);
+            $user->notify(new QueuedUserInviteNotification($token));
+        }
+
+        $msg = $isInvite
+            ? 'Utilisateur créé et email d\'invitation mis en file d\'attente.'
+            : 'Utilisateur créé avec succès.';
+
+        return redirect()->route('users.index')
+            ->with('success', $msg);
+    }
+
+    public function edit(User $user): View
+    {
+        $roles = User::ROLES;
+
+        return view('users.edit', compact('user', 'roles'));
+    }
+
+    public function update(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'role' => ['required', Rule::in(User::ROLES)],
+        ], [
+            'name.required' => 'Le nom est requis.',
+            'email.required' => 'L\'adresse email est requise.',
+            'email.email' => 'Veuillez saisir une adresse email valide.',
+            'email.unique' => 'Cette adresse email est déjà utilisée.',
+            'role.required' => 'Le rôle est requis.',
+        ]);
+
+        $user->update($validated);
+        $user->syncRoles([$user->role]);
+
+        return redirect()->route('users.index')
+            ->with('success', 'Utilisateur mis à jour avec succès.');
+    }
+
+    public function toggleStatus(Request $request, User $user): RedirectResponse
+    {
+        if ($user->id === $request->user()->id) {
+            return back()->withErrors(['status' => 'Vous ne pouvez pas désactiver votre propre compte.']);
+        }
+
+        $newStatus = $user->isActive() ? User::STATUS_INACTIVE : User::STATUS_ACTIVE;
+        $user->status = $newStatus;
+        $user->save();
+
+        if ($newStatus === User::STATUS_INACTIVE) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
+
+        $message = $newStatus === User::STATUS_ACTIVE
+            ? 'Utilisateur réactivé avec succès.'
+            : 'Utilisateur désactivé et sessions révoquées.';
+
+        return redirect()->route('users.index')->with('success', $message);
+    }
+
+    public function resetPassword(Request $request, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'password.required' => 'Le nouveau mot de passe est requis.',
+            'password.min' => 'Le mot de passe doit contenir au moins 8 caractères.',
+            'password.confirmed' => 'La confirmation du mot de passe ne correspond pas.',
+        ]);
+
+        $user->password = $validated['password'];
+        $user->failed_login_attempts = 0;
+        $user->locked_until = null;
+        $user->save();
+
+        return redirect()->route('users.edit', $user)
+            ->with('success', 'Mot de passe réinitialisé avec succès.');
+    }
+}
