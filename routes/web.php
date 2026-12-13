@@ -57,6 +57,9 @@ Route::middleware(['auth', 'active', 'nocache'])->group(function () {
         Route::patch('/{hotel}/toggle-status', [HotelController::class, 'toggleStatus'])
             ->middleware('can:deactivate hotels')
             ->name('toggle-status');
+        Route::delete('/{hotel}', [HotelController::class, 'destroy'])
+            ->middleware('role:Admin')
+            ->name('destroy');
     });
 
     Route::prefix('products')->name('products.')->middleware('can:manage products')->group(function () {
@@ -68,11 +71,17 @@ Route::middleware(['auth', 'active', 'nocache'])->group(function () {
         Route::patch('/{product}/toggle-status', [ProductController::class, 'toggleStatus'])
             ->middleware('can:deactivate products')
             ->name('toggle-status');
+        Route::delete('/{product}', [ProductController::class, 'destroy'])
+            ->middleware('role:Admin')
+            ->name('destroy');
     });
 
     Route::prefix('employees')->name('employees.')->middleware('can:manage employees')->group(function () {
         Route::get('/', [EmployeeController::class, 'index'])->name('index');
         Route::get('/{employee}', [EmployeeController::class, 'show'])->name('show');
+        Route::delete('/{employee}', [EmployeeController::class, 'destroy'])
+            ->middleware('role:Admin')
+            ->name('destroy');
     });
 
     Route::patch('/reminders/{reminder}/done', [HotelReminderController::class, 'markDone'])
@@ -130,5 +139,6 @@ Route::middleware(['auth', 'active', 'nocache'])->group(function () {
         Route::put('/{user}', [UserManagementController::class, 'update'])->name('update');
         Route::patch('/{user}/toggle-status', [UserManagementController::class, 'toggleStatus'])->name('toggle-status');
         Route::patch('/{user}/reset-password', [UserManagementController::class, 'resetPassword'])->name('reset-password');
+        Route::delete('/{user}', [UserManagementController::class, 'destroy'])->name('destroy');
     });
 });

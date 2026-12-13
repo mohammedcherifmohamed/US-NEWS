@@ -61,6 +61,11 @@
                       {{ $u->isActive() ? 'Désactiver' : 'Réactiver' }}
                     </button>
                   </form>
+                  <form method="POST" action="{{ route('users.destroy', $u) }}" class="inline" onsubmit="return confirm('Supprimer cet utilisateur ?')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn text-xs py-1 px-2.5 text-ko hover:border-ko">Supprimer</button>
+                  </form>
                 @endif
               </div>
             </td>

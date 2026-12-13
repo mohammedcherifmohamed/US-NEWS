@@ -141,4 +141,17 @@ class UserManagementController extends Controller
         return redirect()->route('users.edit', $user)
             ->with('success', 'Mot de passe réinitialisé avec succès.');
     }
+
+    public function destroy(Request $request, User $user): RedirectResponse
+    {
+        if ($user->id === $request->user()->id) {
+            return back()->withErrors(['delete' => 'Vous ne pouvez pas supprimer votre propre compte.']);
+        }
+
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        $user->delete();
+
+        return redirect()->route('users.index')
+            ->with('success', 'Utilisateur supprimé avec succès.');
+    }
 }

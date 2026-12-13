@@ -36,7 +36,16 @@
             <td class="py-3 px-4">{{ $emp->deliveries_count }}</td>
             <td class="py-3 px-4 text-ok font-medium">{{ $emp->delivered_count }}</td>
             <td class="py-3 px-4 text-right">
-              <a href="{{ route('employees.show', $emp) }}" class="btn text-xs py-1 px-2.5">Historique</a>
+              <div class="inline-flex items-center gap-2">
+                <a href="{{ route('employees.show', $emp) }}" class="btn text-xs py-1 px-2.5">Historique</a>
+                @role('Admin')
+                  <form method="POST" action="{{ route('employees.destroy', $emp) }}" class="inline" onsubmit="return confirm('Supprimer cet employé ?')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn text-xs py-1 px-2.5 text-ko hover:border-ko">Supprimer</button>
+                  </form>
+                @endrole
+              </div>
             </td>
           </tr>
         @empty

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Hotel;
 use App\Models\Product;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -123,6 +124,18 @@ class HotelController extends Controller
         $msg = $hotel->isActive() ? 'Hôtel réactivé.' : 'Hôtel désactivé.';
 
         return redirect()->route('hotels.index')->with('success', $msg);
+    }
+
+    public function destroy(Hotel $hotel): RedirectResponse
+    {
+        try {
+            $hotel->delete();
+        } catch (QueryException) {
+            return back()->withErrors(['delete' => 'Impossible de supprimer cet hôtel car il est lié à des livraisons. Désactivez-le à la place.']);
+        }
+
+        return redirect()->route('hotels.index')
+            ->with('success', 'Hôtel supprimé avec succès.');
     }
 
     private function validateHotel(Request $request): array

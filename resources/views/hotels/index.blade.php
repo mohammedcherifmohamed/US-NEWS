@@ -84,6 +84,13 @@
                     </button>
                   </form>
                 @endcan
+                @role('Admin')
+                  <form method="POST" action="{{ route('hotels.destroy', $hotel) }}" class="inline" onsubmit="return confirm('Supprimer cet hôtel ?')">
+                    @csrf
+                    @method('DELETE')
+                    <button type="submit" class="btn text-xs py-1 px-2.5 text-ko hover:border-ko">Supprimer</button>
+                  </form>
+                @endrole
               </div>
             </td>
           </tr>

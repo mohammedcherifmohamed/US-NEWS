@@ -4,6 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Delivery;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class EmployeeController extends Controller
@@ -38,5 +41,22 @@ class EmployeeController extends Controller
             ->paginate(15);
 
         return view('employees.show', compact('employee', 'deliveries'));
+    }
+
+    public function destroy(Request $request, User $employee): RedirectResponse
+    {
+        if ($employee->role !== User::ROLE_LIVREUR) {
+            abort(404);
+        }
+
+        if ($employee->id === $request->user()->id) {
+            return back()->withErrors(['delete' => 'Vous ne pouvez pas supprimer votre propre compte.']);
+        }
+
+        DB::table('sessions')->where('user_id', $employee->id)->delete();
+        $employee->delete();
+
+        return redirect()->route('employees.index')
+            ->with('success', 'Employé supprimé avec succès.');
     }
 }

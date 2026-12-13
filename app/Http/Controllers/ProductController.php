@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Product;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -57,6 +58,18 @@ class ProductController extends Controller
         $msg = $product->isActive() ? 'Produit réactivé.' : 'Produit désactivé.';
 
         return redirect()->route('products.index')->with('success', $msg);
+    }
+
+    public function destroy(Product $product): RedirectResponse
+    {
+        try {
+            $product->delete();
+        } catch (QueryException) {
+            return back()->withErrors(['delete' => 'Impossible de supprimer ce produit car il est lié à des achats ou livraisons. Désactivez-le à la place.']);
+        }
+
+        return redirect()->route('products.index')
+            ->with('success', 'Produit supprimé avec succès.');
     }
 
     private function validateProduct(Request $request, ?int $ignoreId = null): array
