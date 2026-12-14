@@ -85,6 +85,14 @@
         <span>Utilisateurs</span>
       </a>
     @endcan
+
+    @role('Admin')
+      <a href="{{ route('roles.index') }}"
+         class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ request()->routeIs('roles.*') ? 'on' : 'text-mu hover:bg-bg hover:text-ink' }}">
+        <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+        <span>Rôles & Permissions</span>
+      </a>
+    @endrole
   </nav>
 
   @auth

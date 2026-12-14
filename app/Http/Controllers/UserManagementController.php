@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Spatie\Permission\Models\Role;
 
 class UserManagementController extends Controller
 {
@@ -23,18 +24,20 @@ class UserManagementController extends Controller
 
     public function create(): View
     {
-        $roles = User::ROLES;
+        $roles = Role::orderBy('name')->pluck('name')->all();
 
         return view('users.create', compact('roles'));
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $roleNames = Role::orderBy('name')->pluck('name')->all();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'phone' => ['nullable', 'string', 'max:30'],
-            'role' => ['required', Rule::in(User::ROLES)],
+            'role' => ['required', Rule::in($roleNames)],
             'setup_mode' => ['required', 'in:password,invite'],
             'password' => ['required_if:setup_mode,password', 'nullable', 'string', 'min:8', 'confirmed'],
         ], [
@@ -75,18 +78,20 @@ class UserManagementController extends Controller
 
     public function edit(User $user): View
     {
-        $roles = User::ROLES;
+        $roles = Role::orderBy('name')->pluck('name')->all();
 
         return view('users.edit', compact('user', 'roles'));
     }
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        $roleNames = Role::orderBy('name')->pluck('name')->all();
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'phone' => ['nullable', 'string', 'max:30'],
-            'role' => ['required', Rule::in(User::ROLES)],
+            'role' => ['required', Rule::in($roleNames)],
         ], [
             'name.required' => 'Le nom est requis.',
             'email.required' => 'L\'adresse email est requise.',
