@@ -6,35 +6,35 @@
 @section('content')
 <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
   <div class="bg-sf border border-ln rounded-xl p-4">
-    <div class="flex justify-between text-mu text-xs font-medium">Hôtels actifs <i data-lucide="building-2" class="w-4 h-4"></i></div>
-    <div class="text-2xl font-semibold mt-2">{{ $activeHotelsCount }}</div>
+    <div class="flex justify-between text-mu text-xs font-medium">Clients actifs <i data-lucide="building-2" class="w-4 h-4"></i></div>
+    <div class="text-2xl font-semibold mt-2">{{ $activeClientsCount }}</div>
   </div>
   <div class="bg-sf border border-ln rounded-xl p-4">
-    <div class="flex justify-between text-mu text-xs font-medium">Livraisons totales <i data-lucide="truck" class="w-4 h-4"></i></div>
-    <div class="text-2xl font-semibold mt-2">{{ $totalDeliveriesCount }}</div>
+    <div class="flex justify-between text-mu text-xs font-medium">Rapports totaux <i data-lucide="file-text" class="w-4 h-4"></i></div>
+    <div class="text-2xl font-semibold mt-2">{{ $totalReportsCount }}</div>
   </div>
   <div class="bg-sf border border-ln rounded-xl p-4">
-    <div class="flex justify-between text-mu text-xs font-medium">En cours / attente <i data-lucide="clock" class="w-4 h-4"></i></div>
-    <div class="text-2xl font-semibold mt-2">{{ $pendingDeliveriesCount }}</div>
-  </div>
-  <div class="bg-sf border border-ln rounded-xl p-4">
-    <div class="flex justify-between text-mu text-xs font-medium">Rapports à valider <i data-lucide="file-text" class="w-4 h-4"></i></div>
+    <div class="flex justify-between text-mu text-xs font-medium">Rapports à valider <i data-lucide="clock" class="w-4 h-4"></i></div>
     <div class="text-2xl font-semibold mt-2">{{ $reportsToValidateCount }}</div>
   </div>
   <div class="bg-sf border border-ln rounded-xl p-4">
-    <div class="flex justify-between text-mu text-xs font-medium">Factures non réglées <i data-lucide="receipt" class="w-4 h-4"></i></div>
-    <div class="text-2xl font-semibold mt-2">{{ $unpaidInvoicesCount }}</div>
+    <div class="flex justify-between text-mu text-xs font-medium">Total RDV <i data-lucide="calendar" class="w-4 h-4"></i></div>
+    <div class="text-2xl font-semibold mt-2">{{ $totalMeetingsCount }}</div>
+  </div>
+  <div class="bg-sf border border-ln rounded-xl p-4">
+    <div class="flex justify-between text-mu text-xs font-medium">Revenu total (DA) <i data-lucide="trending-up" class="w-4 h-4"></i></div>
+    <div class="text-xl font-semibold mt-2 text-ok">{{ number_format($totalIncome, 0, ',', ' ') }}</div>
   </div>
 </div>
 
 <div class="grid lg:grid-cols-3 gap-4">
   <div class="bg-sf border border-ln rounded-xl p-4 lg:col-span-2">
     <div class="flex items-center justify-between">
-      <h2 class="font-medium flex items-center gap-2"><i data-lucide="bar-chart-2" class="w-4 h-4 text-ac"></i> Livraisons par mois</h2>
+      <h2 class="font-medium flex items-center gap-2"><i data-lucide="bar-chart-2" class="w-4 h-4 text-ac"></i> Rendez-vous par mois</h2>
       <span class="text-xs text-mu">6 derniers mois</span>
     </div>
     <div class="flex items-end gap-3 h-44 mt-4">
-      @foreach ($monthlyDeliveries as $m)
+      @foreach ($monthlyMeetings as $m)
         @php $height = $m['count'] > 0 ? max(10, round(($m['count'] / $maxMonthly) * 100)) : 2; @endphp
         <div class="flex-1 flex flex-col items-center justify-end h-full gap-1">
           <span class="text-xs text-mu">{{ $m['count'] }}</span>
@@ -52,18 +52,10 @@
         <span class="flex items-center gap-2"><i data-lucide="file-text" class="w-4 h-4 text-mu"></i> <b>{{ $reportsToValidateCount }}</b> rapports à valider</span>
         <i data-lucide="chevron-right" class="w-4 h-4 text-mu"></i>
       </a>
-      <a href="{{ route('deliveries.index', ['status' => 'Échec']) }}" class="flex items-center justify-between py-2.5 hover:text-ac">
-        <span class="flex items-center gap-2"><i data-lucide="alert-circle" class="w-4 h-4 text-mu"></i> <b>{{ $failedDeliveriesCount }}</b> livraisons en échec</span>
-        <i data-lucide="chevron-right" class="w-4 h-4 text-mu"></i>
-      </a>
-      <a href="{{ route('invoices.index', ['status' => 'Non réglée']) }}" class="flex items-center justify-between py-2.5 hover:text-ac">
-        <span class="flex items-center gap-2"><i data-lucide="receipt" class="w-4 h-4 text-mu"></i> <b>{{ $unpaidInvoicesCount }}</b> factures non réglées</span>
-        <i data-lucide="chevron-right" class="w-4 h-4 text-mu"></i>
-      </a>
       @foreach ($dueReminders as $rem)
         <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
-          <a href="{{ route('hotels.show', $rem->hotel_id) }}" class="hover:text-ac">
-            <b>Relance {{ $rem->hotel->name }}</b> : {{ $rem->note }}
+          <a href="{{ route('clients.show', $rem->client_id) }}" class="hover:text-ac">
+            <b>Relance {{ $rem->client->name }}</b> : {{ $rem->note }}
           </a>
           <form method="POST" action="{{ route('reminders.done', $rem) }}">
             @csrf
@@ -76,46 +68,34 @@
   </div>
 </div>
 
-<div class="grid lg:grid-cols-3 gap-4">
+<div class="grid lg:grid-cols-2 gap-4">
   <div class="bg-sf border border-ln rounded-xl p-4">
-    <h2 class="font-medium mb-2 flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-ac"></i> Livraisons par employé</h2>
+    <h2 class="font-medium mb-2 flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-ac"></i> Rapports par employé</h2>
     <div class="divide-y divide-ln text-sm">
-      @forelse ($deliveriesPerEmployee as $emp)
+      @forelse ($reportsPerEmployee as $emp)
         <div class="py-2 flex justify-between">
           <span>{{ $emp->name }}</span>
-          <span class="font-semibold">{{ $emp->deliveries_count }}</span>
+          <span class="font-semibold">{{ $emp->reports_count }}</span>
         </div>
       @empty
-        <p class="text-xs text-mu py-2">Aucun livreur.</p>
+        <p class="text-xs text-mu py-2">Aucun employé.</p>
       @endforelse
     </div>
   </div>
 
   <div class="bg-sf border border-ln rounded-xl p-4">
-    <h2 class="font-medium mb-2 flex items-center gap-2"><i data-lucide="repeat" class="w-4 h-4 text-wa"></i> Suggestions de réapprovisionnement</h2>
-    <div class="divide-y divide-ln text-sm">
-      @forelse ($reorderSuggestions as $h)
-        <a href="{{ route('hotels.show', $h) }}" class="py-2 flex justify-between hover:text-ac">
-          <span>{{ $h->name }}</span>
-          <span class="text-xs text-mu">{{ $h->last_purchase_at ? \Carbon\Carbon::parse($h->last_purchase_at)->format('d/m/Y') : 'Aucun achat' }}</span>
-        </a>
-      @empty
-        <p class="text-xs text-mu py-2">Aucune suggestion pour le moment.</p>
-      @endforelse
-    </div>
-  </div>
-
-  <div class="bg-sf border border-ln rounded-xl p-4">
-    <h2 class="font-medium mb-2 flex items-center gap-2"><i data-lucide="activity" class="w-4 h-4 text-ac"></i> Activité récente</h2>
+    <h2 class="font-medium mb-2 flex items-center gap-2"><i data-lucide="activity" class="w-4 h-4 text-ac"></i> Derniers rendez-vous</h2>
     <div class="divide-y divide-ln text-xs">
-      @forelse ($recentActivity as $act)
-        <div class="py-2">
-          <span class="font-medium">{{ $act->user?->name ?? 'Système' }}</span>
-          <span class="text-mu">• {{ $act->delivery?->number }} ({{ $act->to_value }})</span>
-          <div class="text-mu">{{ $act->created_at->diffForHumans() }}</div>
+      @forelse ($recentMeetings as $rm)
+        <div class="py-2 flex justify-between gap-2">
+          <div>
+            <span class="font-medium">{{ $rm->client->name }}</span>
+            <span class="text-mu">• {{ $rm->report->employee->name }}</span>
+          </div>
+          <span class="text-mu">{{ $rm->meeting_at->format('d/m/Y H:i') }}</span>
         </div>
       @empty
-        <p class="text-xs text-mu py-2">Aucune activité récente.</p>
+        <p class="text-xs text-mu py-2">Aucun rendez-vous récent.</p>
       @endforelse
     </div>
   </div>

@@ -22,13 +22,11 @@ class FieldReport extends Model
 
     protected $fillable = [
         'number',
-        'delivery_id',
         'employee_id',
-        'hotel_id',
+        'client_id',
         'report_date',
-        'quantity',
-        'client_feedback',
-        'observations',
+        'title',
+        'notes',
         'status',
         'commercial_comment',
         'correction_reason',
@@ -44,19 +42,14 @@ class FieldReport extends Model
         ];
     }
 
-    public function delivery(): BelongsTo
-    {
-        return $this->belongsTo(Delivery::class);
-    }
-
     public function employee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'employee_id');
     }
 
-    public function hotel(): BelongsTo
+    public function client(): BelongsTo
     {
-        return $this->belongsTo(Hotel::class);
+        return $this->belongsTo(Client::class);
     }
 
     public function validator(): BelongsTo
@@ -64,9 +57,9 @@ class FieldReport extends Model
         return $this->belongsTo(User::class, 'validated_by');
     }
 
-    public function attachments(): HasMany
+    public function meetings(): HasMany
     {
-        return $this->hasMany(FieldReportAttachment::class);
+        return $this->hasMany(ReportMeeting::class)->orderBy('meeting_at');
     }
 
     public function isValidated(): bool

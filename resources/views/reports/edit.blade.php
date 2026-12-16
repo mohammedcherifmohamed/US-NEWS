@@ -4,45 +4,31 @@
 @section('page-title', 'Modifier le rapport ' . $report->number)
 
 @section('content')
-<div class="max-w-2xl bg-sf border border-ln rounded-xl p-6 space-y-4">
+<div class="max-w-3xl bg-sf border border-ln rounded-xl p-6 space-y-4">
   @if ($report->status === 'À corriger' && $report->correction_reason)
     <div class="p-3 rounded-lg border border-ko/30 bg-ko/10 text-ko text-sm">
       <strong>Demande de correction :</strong> {{ $report->correction_reason }}
     </div>
   @endif
 
-  <form method="POST" action="{{ route('reports.update', $report) }}" enctype="multipart/form-data" class="space-y-4">
+  <form method="POST" action="{{ route('reports.update', $report) }}" class="space-y-4">
     @csrf
     @method('PUT')
 
     <div class="grid md:grid-cols-3 gap-4">
       <div>
-        <label class="block text-xs font-medium text-mu mb-1">Hôtel</label>
-        <input type="text" class="inp bg-bg" value="{{ $report->hotel->name }}" readonly>
-      </div>
-      <div>
-        <label for="report_date" class="block text-xs font-medium text-mu mb-1">Date *</label>
+        <label for="report_date" class="block text-xs font-medium text-mu mb-1">Date du rapport *</label>
         <input id="report_date" name="report_date" type="date" class="inp" value="{{ old('report_date', $report->report_date->format('Y-m-d')) }}" required>
       </div>
-      <div>
-        <label for="quantity" class="block text-xs font-medium text-mu mb-1">Quantité *</label>
-        <input id="quantity" name="quantity" type="number" min="1" class="inp" value="{{ old('quantity', $report->quantity) }}" required>
+      <div class="md:col-span-2">
+        <label for="title" class="block text-xs font-medium text-mu mb-1">Titre / Résumé</label>
+        <input id="title" name="title" type="text" class="inp" value="{{ old('title', $report->title) }}">
       </div>
     </div>
 
     <div>
-      <label for="client_feedback" class="block text-xs font-medium text-mu mb-1">Retour client *</label>
-      <textarea id="client_feedback" name="client_feedback" rows="3" class="inp" required>{{ old('client_feedback', $report->client_feedback) }}</textarea>
-    </div>
-
-    <div>
-      <label for="observations" class="block text-xs font-medium text-mu mb-1">Observations</label>
-      <textarea id="observations" name="observations" rows="3" class="inp">{{ old('observations', $report->observations) }}</textarea>
-    </div>
-
-    <div>
-      <label for="attachments" class="block text-xs font-medium text-mu mb-1">Ajouter des pièces jointes</label>
-      <input id="attachments" name="attachments[]" type="file" multiple accept=".jpg,.jpeg,.png,.pdf" class="text-sm text-mu">
+      <label for="notes" class="block text-xs font-medium text-mu mb-1">Rédaction libre / Notes générales</label>
+      <textarea id="notes" name="notes" rows="5" class="inp">{{ old('notes', $report->notes) }}</textarea>
     </div>
 
     <div class="flex flex-wrap items-center gap-2 pt-2">

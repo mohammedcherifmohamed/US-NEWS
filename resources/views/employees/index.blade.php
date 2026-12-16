@@ -1,7 +1,7 @@
 @extends('layouts.yasratex')
 
-@section('title', 'YASRA TEX – Employés (Livreurs)')
-@section('page-title', 'Employés (Livreurs)')
+@section('title', 'YASRA TEX – Employés')
+@section('page-title', 'Employés')
 
 @section('content')
 <div class="bg-sf border border-ln rounded-xl overflow-hidden">
@@ -13,8 +13,8 @@
           <th class="py-3 px-4 font-medium">Email</th>
           <th class="py-3 px-4 font-medium">Téléphone</th>
           <th class="py-3 px-4 font-medium">Statut</th>
-          <th class="py-3 px-4 font-medium">Livraisons</th>
-          <th class="py-3 px-4 font-medium">Livrées</th>
+          <th class="py-3 px-4 font-medium">Rapports</th>
+          <th class="py-3 px-4 font-medium">Validés</th>
           <th class="py-3 px-4 font-medium text-right">Actions</th>
         </tr>
       </thead>
@@ -33,8 +33,8 @@
                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-ko/10 text-ko">Inactif</span>
               @endif
             </td>
-            <td class="py-3 px-4">{{ $emp->deliveries_count }}</td>
-            <td class="py-3 px-4 text-ok font-medium">{{ $emp->delivered_count }}</td>
+            <td class="py-3 px-4">{{ $emp->reports_count }}</td>
+            <td class="py-3 px-4 text-ok font-medium">{{ $emp->validated_reports_count }}</td>
             <td class="py-3 px-4 text-right">
               <div class="inline-flex items-center gap-2">
                 <a href="{{ route('employees.show', $emp) }}" class="btn text-xs py-1 px-2.5">Historique</a>
@@ -50,7 +50,7 @@
           </tr>
         @empty
           <tr>
-            <td colspan="7" class="py-8 px-4 text-center text-mu">Aucun livreur trouvé.</td>
+            <td colspan="7" class="py-8 px-4 text-center text-mu">Aucun employé trouvé.</td>
           </tr>
         @endforelse
       </tbody>

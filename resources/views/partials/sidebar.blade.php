@@ -1,7 +1,3 @@
-@php
-  $user = auth()->user();
-@endphp
-
 <aside class="sticky top-0 z-20 border-b md:border-b-0 md:border-r border-ln bg-sf md:w-56 md:h-screen md:flex md:flex-col shrink-0">
   <div class="flex items-center justify-between md:justify-start gap-2 px-4 h-14 border-b border-ln font-semibold">
     <div class="flex items-center gap-2">
@@ -30,19 +26,11 @@
       </a>
     @endcan
 
-    @can('manage hotels')
-      <a href="{{ route('hotels.index') }}"
-         class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ request()->routeIs('hotels.*') ? 'on' : 'text-mu hover:bg-bg hover:text-ink' }}">
+    @can('manage clients')
+      <a href="{{ route('clients.index') }}"
+         class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ request()->routeIs('clients.*') ? 'on' : 'text-mu hover:bg-bg hover:text-ink' }}">
         <i data-lucide="building-2" class="w-4 h-4 shrink-0"></i>
-        <span>Hôtels</span>
-      </a>
-    @endcan
-
-    @can('manage products')
-      <a href="{{ route('products.index') }}"
-         class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ request()->routeIs('products.*') ? 'on' : 'text-mu hover:bg-bg hover:text-ink' }}">
-        <i data-lucide="package" class="w-4 h-4 shrink-0"></i>
-        <span>Produits</span>
+        <span>Clients</span>
       </a>
     @endcan
 
@@ -54,27 +42,11 @@
       </a>
     @endcan
 
-    @can('view deliveries')
-      <a href="{{ route('deliveries.index') }}"
-         class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ request()->routeIs('deliveries.*') ? 'on' : 'text-mu hover:bg-bg hover:text-ink' }}">
-        <i data-lucide="truck" class="w-4 h-4 shrink-0"></i>
-        <span>Livraisons</span>
-      </a>
-    @endcan
-
     @can('view reports')
       <a href="{{ route('reports.index') }}"
          class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ request()->routeIs('reports.*') ? 'on' : 'text-mu hover:bg-bg hover:text-ink' }}">
         <i data-lucide="file-text" class="w-4 h-4 shrink-0"></i>
         <span>Rapports</span>
-      </a>
-    @endcan
-
-    @can('manage invoices')
-      <a href="{{ route('invoices.index') }}"
-         class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors {{ request()->routeIs('invoices.*') ? 'on' : 'text-mu hover:bg-bg hover:text-ink' }}">
-        <i data-lucide="receipt" class="w-4 h-4 shrink-0"></i>
-        <span>Factures</span>
       </a>
     @endcan
 

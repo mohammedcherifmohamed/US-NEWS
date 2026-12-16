@@ -11,13 +11,11 @@ return new class extends Migration
         Schema::create('field_reports', function (Blueprint $table) {
             $table->id();
             $table->string('number', 30)->unique();
-            $table->foreignId('delivery_id')->constrained('deliveries')->cascadeOnDelete();
             $table->foreignId('employee_id')->constrained('users')->cascadeOnDelete();
-            $table->foreignId('hotel_id')->constrained('hotels')->cascadeOnDelete();
+            $table->foreignId('client_id')->nullable()->constrained('clients')->nullOnDelete();
             $table->date('report_date');
-            $table->unsignedInteger('quantity')->default(1);
-            $table->text('client_feedback');
-            $table->text('observations')->nullable();
+            $table->string('title')->nullable();
+            $table->longText('notes')->nullable(); // Texte libre
             $table->string('status', 30)->default('Brouillon'); // Brouillon, À valider, À corriger, Validé
             $table->text('commercial_comment')->nullable();
             $table->text('correction_reason')->nullable();

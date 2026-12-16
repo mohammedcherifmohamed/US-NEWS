@@ -2,14 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Hotel;
-use App\Models\HotelReminder;
+use App\Models\Client;
+use App\Models\ClientReminder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
-class HotelReminderController extends Controller
+class ClientReminderController extends Controller
 {
-    public function store(Request $request, Hotel $hotel): RedirectResponse
+    public function store(Request $request, Client $client): RedirectResponse
     {
         $validated = $request->validate([
             'remind_at' => ['required', 'date'],
@@ -19,17 +19,17 @@ class HotelReminderController extends Controller
             'note.required' => 'Une courte note est requise.',
         ]);
 
-        $hotel->reminders()->create([
+        $client->reminders()->create([
             'user_id' => $request->user()->id,
             'remind_at' => $validated['remind_at'],
             'note' => $validated['note'],
         ]);
 
-        return redirect()->route('hotels.show', $hotel)
+        return redirect()->route('clients.show', $client)
             ->with('success', 'Rappel de relance enregistré.');
     }
 
-    public function markDone(HotelReminder $reminder): RedirectResponse
+    public function markDone(ClientReminder $reminder): RedirectResponse
     {
         $reminder->update([
             'is_done' => true,

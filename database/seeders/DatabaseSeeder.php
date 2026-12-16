@@ -16,18 +16,12 @@ class DatabaseSeeder extends Seeder
 
         $permissions = [
             'view dashboard',
-            'manage hotels',
-            'deactivate hotels',
-            'manage products',
-            'deactivate products',
+            'manage clients',
+            'deactivate clients',
             'manage employees',
-            'view deliveries',
-            'create deliveries',
-            'reschedule deliveries',
             'view reports',
             'create reports',
             'validate reports',
-            'manage invoices',
             'manage users',
         ];
 
@@ -41,46 +35,27 @@ class DatabaseSeeder extends Seeder
         $commercialeRole = Role::firstOrCreate(['name' => User::ROLE_COMMERCIALE]);
         $commercialeRole->syncPermissions([
             'view dashboard',
-            'manage hotels',
-            'manage products',
-            'manage employees',
-            'view deliveries',
-            'create deliveries',
-            'reschedule deliveries',
-            'view reports',
-            'validate reports',
-            'manage invoices',
-        ]);
-
-        $livreurRole = Role::firstOrCreate(['name' => User::ROLE_LIVREUR]);
-        $livreurRole->syncPermissions([
-            'view deliveries',
+            'manage clients',
             'view reports',
             'create reports',
         ]);
+
         $password = "password";
+
         $accounts = [
             [
-                'name' => 'admin K.',
-                'email' => 'admin@admin.com',
+                'name' => 'Yasmine K.',
+                'email' => 'admin@yasratex.dz',
                 'phone' => '0550 00 00 01',
                 'role' => User::ROLE_ADMIN,
                 'status' => User::STATUS_ACTIVE,
                 'password' => $password,
             ],
             [
-                'name' => 'yassmina B.',
-                'email' => 'yasmina@admin.com',
+                'name' => 'Sara B.',
+                'email' => 'sara@yasratex.dz',
                 'phone' => '0550 00 00 02',
                 'role' => User::ROLE_COMMERCIALE,
-                'status' => User::STATUS_ACTIVE,
-                'password' => $password,
-            ],
-            [
-                'name' => 'Ahmed M.',
-                'email' => 'ahmed@yasratex.dz',
-                'phone' => '0550 00 00 03',
-                'role' => User::ROLE_LIVREUR,
                 'status' => User::STATUS_ACTIVE,
                 'password' => $password,
             ],

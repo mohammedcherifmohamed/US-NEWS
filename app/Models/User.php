@@ -29,12 +29,10 @@ class User extends Authenticatable
 
     public const ROLE_ADMIN = 'Admin';
     public const ROLE_COMMERCIALE = 'Commerciale';
-    public const ROLE_LIVREUR = 'Livreur';
 
     public const ROLES = [
         self::ROLE_ADMIN,
         self::ROLE_COMMERCIALE,
-        self::ROLE_LIVREUR,
     ];
 
     public const STATUS_ACTIVE = 'active';
@@ -62,6 +60,6 @@ class User extends Authenticatable
 
     public function homeRoute(): string
     {
-        return $this->role === self::ROLE_LIVREUR ? 'deliveries.index' : 'home';
+        return 'home';
     }
 }

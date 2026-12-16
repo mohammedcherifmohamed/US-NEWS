@@ -3,16 +3,12 @@
 use App\Http\Controllers\AccountPasswordController;
 use App\Http\Controllers\Auth\YasraAuthController;
 use App\Http\Controllers\Auth\YasraPasswordResetController;
+use App\Http\Controllers\ClientController;
+use App\Http\Controllers\ClientReminderController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\DeliveryController;
 use App\Http\Controllers\EmployeeController;
 use App\Http\Controllers\FieldReportController;
-use App\Http\Controllers\HotelController;
-use App\Http\Controllers\HotelPurchaseController;
-use App\Http\Controllers\HotelReminderController;
-use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\NotificationController;
-use App\Http\Controllers\ProductController;
 use App\Http\Controllers\RoleManagementController;
 use App\Http\Controllers\UserManagementController;
 use Illuminate\Support\Facades\Route;
@@ -37,45 +33,25 @@ Route::middleware(['auth', 'active', 'nocache'])->group(function () {
         ->middleware('can:view dashboard')
         ->name('home');
 
-    Route::prefix('invoices')->name('invoices.')->middleware('can:manage invoices')->group(function () {
-        Route::get('/', [InvoiceController::class, 'index'])->name('index');
-        Route::get('/create', [InvoiceController::class, 'create'])->name('create');
-        Route::post('/', [InvoiceController::class, 'store'])->name('store');
-        Route::get('/{invoice}/edit', [InvoiceController::class, 'edit'])->name('edit');
-        Route::put('/{invoice}', [InvoiceController::class, 'update'])->name('update');
-        Route::patch('/{invoice}/toggle-status', [InvoiceController::class, 'toggleStatus'])->name('toggle-status');
-    });
-
-    Route::prefix('hotels')->name('hotels.')->middleware('can:manage hotels')->group(function () {
-        Route::get('/', [HotelController::class, 'index'])->name('index');
-        Route::get('/create', [HotelController::class, 'create'])->name('create');
-        Route::post('/', [HotelController::class, 'store'])->name('store');
-        Route::get('/{hotel}', [HotelController::class, 'show'])->name('show');
-        Route::get('/{hotel}/edit', [HotelController::class, 'edit'])->name('edit');
-        Route::put('/{hotel}', [HotelController::class, 'update'])->name('update');
-        Route::post('/{hotel}/purchases', [HotelPurchaseController::class, 'store'])->name('purchases.store');
-        Route::post('/{hotel}/reminders', [HotelReminderController::class, 'store'])->name('reminders.store');
-        Route::patch('/{hotel}/toggle-status', [HotelController::class, 'toggleStatus'])
-            ->middleware('can:deactivate hotels')
+    Route::prefix('clients')->name('clients.')->middleware('can:manage clients')->group(function () {
+        Route::get('/', [ClientController::class, 'index'])->name('index');
+        Route::get('/create', [ClientController::class, 'create'])->name('create');
+        Route::post('/', [ClientController::class, 'store'])->name('store');
+        Route::get('/{client}', [ClientController::class, 'show'])->name('show');
+        Route::get('/{client}/edit', [ClientController::class, 'edit'])->name('edit');
+        Route::put('/{client}', [ClientController::class, 'update'])->name('update');
+        Route::post('/{client}/reminders', [ClientReminderController::class, 'store'])->name('reminders.store');
+        Route::patch('/{client}/toggle-status', [ClientController::class, 'toggleStatus'])
+            ->middleware('can:deactivate clients')
             ->name('toggle-status');
-        Route::delete('/{hotel}', [HotelController::class, 'destroy'])
+        Route::delete('/{client}', [ClientController::class, 'destroy'])
             ->middleware('role:Admin')
             ->name('destroy');
     });
 
-    Route::prefix('products')->name('products.')->middleware('can:manage products')->group(function () {
-        Route::get('/', [ProductController::class, 'index'])->name('index');
-        Route::get('/create', [ProductController::class, 'create'])->name('create');
-        Route::post('/', [ProductController::class, 'store'])->name('store');
-        Route::get('/{product}/edit', [ProductController::class, 'edit'])->name('edit');
-        Route::put('/{product}', [ProductController::class, 'update'])->name('update');
-        Route::patch('/{product}/toggle-status', [ProductController::class, 'toggleStatus'])
-            ->middleware('can:deactivate products')
-            ->name('toggle-status');
-        Route::delete('/{product}', [ProductController::class, 'destroy'])
-            ->middleware('role:Admin')
-            ->name('destroy');
-    });
+    Route::patch('/reminders/{reminder}/done', [ClientReminderController::class, 'markDone'])
+        ->middleware('can:manage clients')
+        ->name('reminders.done');
 
     Route::prefix('employees')->name('employees.')->middleware('can:manage employees')->group(function () {
         Route::get('/', [EmployeeController::class, 'index'])->name('index');
@@ -83,26 +59,6 @@ Route::middleware(['auth', 'active', 'nocache'])->group(function () {
         Route::delete('/{employee}', [EmployeeController::class, 'destroy'])
             ->middleware('role:Admin')
             ->name('destroy');
-    });
-
-    Route::patch('/reminders/{reminder}/done', [HotelReminderController::class, 'markDone'])
-        ->middleware('can:manage hotels')
-        ->name('reminders.done');
-
-    Route::prefix('deliveries')->name('deliveries.')->middleware('can:view deliveries')->group(function () {
-        Route::get('/', [DeliveryController::class, 'index'])->name('index');
-        Route::get('/create', [DeliveryController::class, 'create'])
-            ->middleware('can:create deliveries')
-            ->name('create');
-        Route::post('/', [DeliveryController::class, 'store'])
-            ->middleware('can:create deliveries')
-            ->name('store');
-        Route::get('/{delivery}', [DeliveryController::class, 'show'])->name('show');
-        Route::patch('/{delivery}/status', [DeliveryController::class, 'updateStatus'])->name('status');
-        Route::patch('/{delivery}/reschedule', [DeliveryController::class, 'rescheduleOrReassign'])
-            ->middleware('can:reschedule deliveries')
-            ->name('reschedule');
-        Route::post('/{delivery}/proof', [DeliveryController::class, 'uploadProof'])->name('proof');
     });
 
     Route::prefix('reports')->name('reports.')->middleware('can:view reports')->group(function () {
@@ -114,6 +70,9 @@ Route::middleware(['auth', 'active', 'nocache'])->group(function () {
             ->middleware('can:create reports')
             ->name('store');
         Route::get('/{report}', [FieldReportController::class, 'show'])->name('show');
+        Route::post('/{report}/meetings', [FieldReportController::class, 'addMeeting'])
+            ->middleware('can:create reports')
+            ->name('meetings.store');
         Route::get('/{report}/edit', [FieldReportController::class, 'edit'])
             ->middleware('can:create reports')
             ->name('edit');

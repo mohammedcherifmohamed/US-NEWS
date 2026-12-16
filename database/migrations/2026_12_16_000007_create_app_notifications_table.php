@@ -13,10 +13,12 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
             $table->string('message');
             $table->string('link')->nullable();
+            $table->string('event_key')->nullable();
             $table->timestamp('read_at')->nullable();
             $table->timestamps();
 
             $table->index(['user_id', 'read_at']);
+            $table->unique(['user_id', 'event_key']);
         });
     }
 

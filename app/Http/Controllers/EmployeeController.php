@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Delivery;
+use App\Models\FieldReport;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,13 +13,13 @@ class EmployeeController extends Controller
 {
     public function index(): View
     {
-        $employees = User::where('role', User::ROLE_LIVREUR)
+        $employees = User::where('role', User::ROLE_COMMERCIALE)
             ->orderBy('name')
             ->get()
             ->map(function (User $employee) {
-                $employee->deliveries_count = Delivery::where('assigned_employee_id', $employee->id)->count();
-                $employee->delivered_count = Delivery::where('assigned_employee_id', $employee->id)
-                    ->where('status', Delivery::STATUS_LIVREE)
+                $employee->reports_count = FieldReport::where('employee_id', $employee->id)->count();
+                $employee->validated_reports_count = FieldReport::where('employee_id', $employee->id)
+                    ->where('status', FieldReport::STATUS_VALIDE)
                     ->count();
 
                 return $employee;
@@ -30,22 +30,21 @@ class EmployeeController extends Controller
 
     public function show(User $employee): View
     {
-        if ($employee->role !== User::ROLE_LIVREUR) {
+        if ($employee->role !== User::ROLE_COMMERCIALE) {
             abort(404);
         }
 
-        $deliveries = Delivery::with(['hotel', 'product'])
-            ->where('assigned_employee_id', $employee->id)
-            ->orderByDesc('planned_date')
-            ->orderByDesc('id')
+        $reports = FieldReport::withCount('meetings')
+            ->where('employee_id', $employee->id)
+            ->orderByDesc('report_date')
             ->paginate(15);
 
-        return view('employees.show', compact('employee', 'deliveries'));
+        return view('employees.show', compact('employee', 'reports'));
     }
 
     public function destroy(Request $request, User $employee): RedirectResponse
     {
-        if ($employee->role !== User::ROLE_LIVREUR) {
+        if ($employee->role !== User::ROLE_COMMERCIALE) {
             abort(404);
         }
 

@@ -5,30 +5,29 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class DeliveryHistory extends Model
+class ClientReminder extends Model
 {
-    public $timestamps = false;
-
     protected $fillable = [
-        'delivery_id',
+        'client_id',
         'user_id',
-        'action',
-        'from_value',
-        'to_value',
+        'remind_at',
         'note',
-        'created_at',
+        'is_done',
+        'done_at',
     ];
 
     protected function casts(): array
     {
         return [
-            'created_at' => 'datetime',
+            'remind_at' => 'date',
+            'is_done' => 'boolean',
+            'done_at' => 'datetime',
         ];
     }
 
-    public function delivery(): BelongsTo
+    public function client(): BelongsTo
     {
-        return $this->belongsTo(Delivery::class);
+        return $this->belongsTo(Client::class);
     }
 
     public function user(): BelongsTo

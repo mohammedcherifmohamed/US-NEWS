@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\AppNotification;
-use App\Models\Delivery;
+use App\Models\Client;
 use App\Models\FieldReport;
-use App\Models\Hotel;
+use App\Models\ReportMeeting;
+use App\Models\ReportMeetingAttachment;
 use App\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -18,18 +19,18 @@ class FieldReportController extends Controller
     public function index(Request $request): View
     {
         $user = $request->user();
-        $query = FieldReport::query()->with(['hotel', 'employee', 'delivery']);
+        $query = FieldReport::query()
+            ->with(['employee', 'meetings.client'])
+            ->withCount('meetings');
 
-        if ($user->hasRole(User::ROLE_LIVREUR)) {
+        if (! $user->hasRole(User::ROLE_ADMIN)) {
             $query->where('employee_id', $user->id);
         } else {
-            $query->where('status', '!=', FieldReport::STATUS_BROUILLON);
-
             if ($employeeId = $request->input('employee_id')) {
                 $query->where('employee_id', $employeeId);
             }
-            if ($hotelId = $request->input('hotel_id')) {
-                $query->where('hotel_id', $hotelId);
+            if ($clientId = $request->input('client_id')) {
+                $query->whereHas('meetings', fn ($mq) => $mq->where('client_id', $clientId));
             }
             if ($date = $request->input('date')) {
                 $query->whereDate('report_date', $date);
@@ -43,8 +44,9 @@ class FieldReportController extends Controller
         if ($search = trim((string) $request->input('q'))) {
             $query->where(function ($q) use ($search) {
                 $q->where('number', 'like', "%{$search}%")
-                    ->orWhere('client_feedback', 'like', "%{$search}%")
-                    ->orWhereHas('hotel', fn ($hq) => $hq->where('name', 'like', "%{$search}%"));
+                    ->orWhere('title', 'like', "%{$search}%")
+                    ->orWhere('notes', 'like', "%{$search}%")
+                    ->orWhereHas('meetings.client', fn ($cq) => $cq->where('name', 'like', "%{$search}%"));
             });
         }
 
@@ -53,20 +55,28 @@ class FieldReportController extends Controller
             ->withQueryString();
 
         $statuses = FieldReport::STATUSES;
-        $employees = User::where('role', User::ROLE_LIVREUR)->orderBy('name')->get();
-        $hotels = Hotel::where('status', '!=', Hotel::STATUS_INACTIF)->orderBy('name')->get();
+        $employees = User::where('role', User::ROLE_COMMERCIALE)->orderBy('name')->get();
+        $clients = Client::where('status', '!=', Client::STATUS_INACTIF)
+            ->when(! $user->hasRole(User::ROLE_ADMIN), fn ($q) => $q->where('assigned_agent_id', $user->id))
+            ->orderBy('name')
+            ->get();
 
-        return view('reports.index', compact('reports', 'statuses', 'employees', 'hotels'));
+        return view('reports.index', compact('reports', 'statuses', 'employees', 'clients'));
     }
 
     public function create(Request $request): View
     {
-        $deliveries = Delivery::with(['hotel', 'product'])
-            ->where('assigned_employee_id', $request->user()->id)
-            ->orderByDesc('planned_date')
+        $user = $request->user();
+        $clients = Client::where('status', '!=', Client::STATUS_INACTIF)
+            ->when(! $user->hasRole(User::ROLE_ADMIN), fn ($q) => $q->where('assigned_agent_id', $user->id))
+            ->orderBy('name')
+            ->get();
+        $calendarMeetings = ReportMeeting::with(['client', 'report'])
+            ->whereHas('report', fn ($q) => $q->where('employee_id', $user->id))
+            ->orderBy('meeting_at')
             ->get();
 
-        return view('reports.create', compact('deliveries'));
+        return view('reports.create', compact('clients', 'calendarMeetings'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -74,23 +84,22 @@ class FieldReportController extends Controller
         $user = $request->user();
 
         $validated = $request->validate([
-            'delivery_id' => ['required', 'exists:deliveries,id'],
+            'client_id' => ['required', 'exists:clients,id'],
             'report_date' => ['required', 'date'],
-            'quantity' => ['required', 'integer', 'min:1'],
-            'client_feedback' => ['required', 'string'],
-            'observations' => ['nullable', 'string'],
-            'attachments.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'title' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string'],
             'action' => ['required', 'in:draft,submit'],
+            'meetings' => ['nullable', 'array'],
+            'meetings.*.meeting_at' => ['required', 'date'],
+            'meetings.*.details' => ['nullable', 'string'],
+            'meetings.*.notes' => ['nullable', 'string'],
+            'meetings.*.total_income' => ['nullable', 'numeric', 'min:0'],
+            'meetings.*.proformas.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'meetings.*.factures.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ], [
-            'delivery_id.required' => 'Veuillez sélectionner une livraison.',
-            'report_date.required' => 'La date est requise.',
-            'quantity.required' => 'La quantité est requise.',
-            'client_feedback.required' => 'Le retour client est requis.',
+            'client_id.required' => 'Veuillez sélectionner un client.',
+            'report_date.required' => 'La date du rapport est requise.',
         ]);
-
-        $delivery = Delivery::where('id', $validated['delivery_id'])
-            ->where('assigned_employee_id', $user->id)
-            ->firstOrFail();
 
         $status = $validated['action'] === 'submit'
             ? FieldReport::STATUS_A_VALIDER
@@ -98,17 +107,15 @@ class FieldReportController extends Controller
 
         $report = FieldReport::create([
             'number' => FieldReport::generateNumber(),
-            'delivery_id' => $delivery->id,
             'employee_id' => $user->id,
-            'hotel_id' => $delivery->hotel_id,
+            'client_id' => $validated['client_id'],
             'report_date' => $validated['report_date'],
-            'quantity' => $validated['quantity'],
-            'client_feedback' => $validated['client_feedback'],
-            'observations' => $validated['observations'] ?? null,
+            'title' => $validated['title'] ?? null,
+            'notes' => $validated['notes'] ?? null,
             'status' => $status,
         ]);
 
-        $this->storeAttachments($request, $report);
+        $this->syncMeetings($request, $report);
 
         if ($status === FieldReport::STATUS_A_VALIDER) {
             $this->notifyCommerciales("Nouveau rapport {$report->number} soumis par {$user->name}.", route('reports.show', $report));
@@ -122,17 +129,66 @@ class FieldReportController extends Controller
     {
         $user = $request->user();
 
-        if ($user->hasRole(User::ROLE_LIVREUR) && $report->employee_id !== $user->id) {
+        if (! $user->hasRole(User::ROLE_ADMIN) && $report->employee_id !== $user->id) {
             abort(403, 'Accès refusé.');
         }
 
-        if (! $user->hasRole(User::ROLE_LIVREUR) && $report->status === FieldReport::STATUS_BROUILLON) {
-            abort(403, 'Ce rapport est encore en brouillon.');
+        $report->load(['employee', 'validator', 'meetings.client', 'meetings.attachments']);
+        $clients = Client::where('status', '!=', Client::STATUS_INACTIF)
+            ->when(! $user->hasRole(User::ROLE_ADMIN), fn ($q) => $q->where('assigned_agent_id', $user->id))
+            ->orderBy('name')
+            ->get();
+
+        return view('reports.show', compact('report', 'clients'));
+    }
+
+    public function addMeeting(Request $request, FieldReport $report): RedirectResponse
+    {
+        $user = $request->user();
+        if (! $user->hasRole(User::ROLE_ADMIN) && $report->employee_id !== $user->id) {
+            abort(403, 'Accès refusé.');
+        }
+        if ($report->isValidated()) {
+            return back()->withErrors(['status' => 'Ce rapport est validé et verrouillé.']);
         }
 
-        $report->load(['hotel', 'employee', 'delivery.product', 'validator', 'attachments']);
+        $validated = $request->validate([
+            'meeting_at' => ['required', 'date'],
+            'details' => ['nullable', 'string'],
+            'notes' => ['nullable', 'string'],
+            'total_income' => ['nullable', 'numeric', 'min:0'],
+            'proformas.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'factures.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ], [
+            'meeting_at.required' => 'La date du rendez-vous est requise.',
+        ]);
 
-        return view('reports.show', compact('report'));
+        $meeting = $report->meetings()->create([
+            'client_id' => $report->client_id,
+            'meeting_at' => $validated['meeting_at'],
+            'details' => $validated['details'] ?? null,
+            'notes' => $validated['notes'] ?? null,
+            'total_income' => $validated['total_income'] ?? 0,
+        ]);
+
+        foreach (['proformas' => ReportMeetingAttachment::TYPE_PROFORMA, 'factures' => ReportMeetingAttachment::TYPE_FACTURE] as $field => $type) {
+            foreach ($request->file($field, []) as $file) {
+                if (! $file) {
+                    continue;
+                }
+                $path = $file->store("report-meetings/{$meeting->id}/{$type}", 'public');
+                $meeting->attachments()->create([
+                    'type' => $type,
+                    'file_path' => $path,
+                    'original_name' => $file->getClientOriginalName(),
+                    'mime_type' => $file->getClientMimeType(),
+                    'file_size' => $file->getSize(),
+                ]);
+            }
+        }
+
+        return redirect()->route('reports.show', $report)
+            ->with('success', 'Rendez-vous ajouté au rapport.');
     }
 
     public function edit(Request $request, FieldReport $report): View
@@ -141,7 +197,14 @@ class FieldReportController extends Controller
             abort(403, 'Ce rapport ne peut plus être modifié.');
         }
 
-        return view('reports.edit', compact('report'));
+        $report->load(['meetings.client', 'meetings.attachments']);
+        $clients = Client::where('status', '!=', Client::STATUS_INACTIF)->orderBy('name')->get();
+        $calendarMeetings = ReportMeeting::with(['client', 'report'])
+            ->whereHas('report', fn ($q) => $q->where('employee_id', $request->user()->id))
+            ->orderBy('meeting_at')
+            ->get();
+
+        return view('reports.edit', compact('report', 'clients', 'calendarMeetings'));
     }
 
     public function update(Request $request, FieldReport $report): RedirectResponse
@@ -154,11 +217,17 @@ class FieldReportController extends Controller
 
         $validated = $request->validate([
             'report_date' => ['required', 'date'],
-            'quantity' => ['required', 'integer', 'min:1'],
-            'client_feedback' => ['required', 'string'],
-            'observations' => ['nullable', 'string'],
-            'attachments.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'title' => ['nullable', 'string', 'max:255'],
+            'notes' => ['nullable', 'string'],
             'action' => ['required', 'in:draft,submit'],
+            'meetings' => ['nullable', 'array'],
+            'meetings.*.client_id' => ['required', 'exists:clients,id'],
+            'meetings.*.meeting_at' => ['required', 'date'],
+            'meetings.*.details' => ['nullable', 'string'],
+            'meetings.*.notes' => ['nullable', 'string'],
+            'meetings.*.total_income' => ['nullable', 'numeric', 'min:0'],
+            'meetings.*.proformas.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'meetings.*.factures.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
 
         $status = $validated['action'] === 'submit'
@@ -167,13 +236,14 @@ class FieldReportController extends Controller
 
         $report->update([
             'report_date' => $validated['report_date'],
-            'quantity' => $validated['quantity'],
-            'client_feedback' => $validated['client_feedback'],
-            'observations' => $validated['observations'] ?? null,
+            'title' => $validated['title'] ?? null,
+            'notes' => $validated['notes'] ?? null,
             'status' => $status,
         ]);
 
-        $this->storeAttachments($request, $report);
+        if ($request->has('meetings')) {
+            $this->syncMeetings($request, $report, false);
+        }
 
         if ($status === FieldReport::STATUS_A_VALIDER) {
             $this->notifyCommerciales("Rapport {$report->number} soumis par {$user->name}.", route('reports.show', $report));
@@ -230,40 +300,59 @@ class FieldReportController extends Controller
         ]);
 
         return redirect()->route('reports.show', $report)
-            ->with('success', 'Demande de correction envoyée au livreur.');
+            ->with('success', 'Demande de correction envoyée.');
     }
 
     public function exportPdf(Request $request, FieldReport $report): Response
     {
         $user = $request->user();
-        if ($user->hasRole(User::ROLE_LIVREUR) && $report->employee_id !== $user->id) {
+        if (! $user->hasRole(User::ROLE_ADMIN) && $report->employee_id !== $user->id) {
             abort(403, 'Accès refusé.');
         }
 
-        $report->load(['hotel', 'employee', 'delivery.product', 'validator', 'attachments']);
+        $report->load(['employee', 'validator', 'meetings.client', 'meetings.attachments']);
 
         $pdf = Pdf::loadView('reports.pdf', compact('report'));
 
         return $pdf->download("rapport-{$report->number}.pdf");
     }
 
-    private function storeAttachments(Request $request, FieldReport $report): void
+    private function syncMeetings(Request $request, FieldReport $report, bool $replace = true): void
     {
-        if (! $request->hasFile('attachments')) {
-            return;
+        $meetingsData = $request->input('meetings', []);
+        if ($replace) {
+            $report->meetings()->delete();
         }
 
-        foreach ($request->file('attachments') as $file) {
-            if (! $file) {
+        foreach ($meetingsData as $index => $mData) {
+            if (empty($mData['meeting_at'])) {
                 continue;
             }
-            $path = $file->store("report-attachments/{$report->id}", 'public');
-            $report->attachments()->create([
-                'file_path' => $path,
-                'original_name' => $file->getClientOriginalName(),
-                'mime_type' => $file->getClientMimeType(),
-                'file_size' => $file->getSize(),
+
+            $meeting = $report->meetings()->create([
+                'client_id' => $report->client_id,
+                'meeting_at' => $mData['meeting_at'],
+                'details' => $mData['details'] ?? null,
+                'notes' => $mData['notes'] ?? null,
+                'total_income' => $mData['total_income'] ?? 0,
             ]);
+
+            foreach (['proformas' => ReportMeetingAttachment::TYPE_PROFORMA, 'factures' => ReportMeetingAttachment::TYPE_FACTURE] as $field => $type) {
+                $files = $request->file("meetings.{$index}.{$field}", []);
+                foreach ($files as $file) {
+                    if (! $file) {
+                        continue;
+                    }
+                    $path = $file->store("report-meetings/{$meeting->id}/{$type}", 'public');
+                    $meeting->attachments()->create([
+                        'type' => $type,
+                        'file_path' => $path,
+                        'original_name' => $file->getClientOriginalName(),
+                        'mime_type' => $file->getClientMimeType(),
+                        'file_size' => $file->getSize(),
+                    ]);
+                }
+            }
         }
     }
 

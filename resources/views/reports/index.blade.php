@@ -1,42 +1,40 @@
 @extends('layouts.yasratex')
 
 @section('title', 'YASRA TEX – Rapports terrain')
-@section('page-title', auth()->user()->hasRole('Livreur') ? 'Mes rapports' : 'Rapports terrain')
+@section('page-title', auth()->user()->hasRole('Admin') ? 'Rapports terrain' : 'Mes rapports')
 
 @section('content')
 <div class="flex flex-wrap items-center justify-between gap-3">
   <form method="GET" action="{{ route('reports.index') }}" class="flex flex-wrap items-center gap-2 flex-1">
-    <input type="text" name="q" value="{{ request('q') }}" placeholder="Rechercher (N°, hôtel, retour)..." class="inp max-w-xs">
+    <input type="text" name="q" value="{{ request('q') }}" placeholder="Rechercher (N°, titre, client)..." class="inp max-w-xs">
 
     <select name="status" class="inp w-auto">
       <option value="">Tous les statuts</option>
       @foreach ($statuses as $st)
-        @if (auth()->user()->hasRole('Livreur') || $st !== 'Brouillon')
-          <option value="{{ $st }}" {{ request('status') === $st ? 'selected' : '' }}>{{ $st }}</option>
-        @endif
+        <option value="{{ $st }}" {{ request('status') === $st ? 'selected' : '' }}>{{ $st }}</option>
       @endforeach
     </select>
 
-    @if (! auth()->user()->hasRole('Livreur'))
+    @role('Admin')
       <select name="employee_id" class="inp w-auto">
-        <option value="">Tous les livreurs</option>
+        <option value="">Tous les commerciaux</option>
         @foreach ($employees as $emp)
           <option value="{{ $emp->id }}" {{ (string) request('employee_id') === (string) $emp->id ? 'selected' : '' }}>{{ $emp->name }}</option>
         @endforeach
       </select>
 
-      <select name="hotel_id" class="inp w-auto">
-        <option value="">Tous les hôtels</option>
-        @foreach ($hotels as $h)
-          <option value="{{ $h->id }}" {{ (string) request('hotel_id') === (string) $h->id ? 'selected' : '' }}>{{ $h->name }}</option>
+      <select name="client_id" class="inp w-auto">
+        <option value="">Tous les clients</option>
+        @foreach ($clients as $c)
+          <option value="{{ $c->id }}" {{ (string) request('client_id') === (string) $c->id ? 'selected' : '' }}>{{ $c->name }}</option>
         @endforeach
       </select>
 
       <input type="date" name="date" value="{{ request('date') }}" class="inp w-auto">
-    @endif
+    @endrole
 
     <button type="submit" class="btn">Filtrer</button>
-    @if (request()->hasAny(['q', 'status', 'employee_id', 'hotel_id', 'date']))
+    @if (request()->hasAny(['q', 'status', 'employee_id', 'client_id', 'date']))
       <a href="{{ route('reports.index') }}" class="btn text-mu">Réinitialiser</a>
     @endif
   </form>
@@ -56,11 +54,12 @@
         <tr class="border-b border-ln bg-bg text-xs text-mu uppercase">
           <th class="py-3 px-4 font-medium">N°</th>
           <th class="py-3 px-4 font-medium">Date</th>
-          <th class="py-3 px-4 font-medium">Hôtel</th>
-          @if (! auth()->user()->hasRole('Livreur'))
-            <th class="py-3 px-4 font-medium">Livreur</th>
-          @endif
-          <th class="py-3 px-4 font-medium">Qté</th>
+          <th class="py-3 px-4 font-medium">Titre</th>
+          @role('Admin')
+            <th class="py-3 px-4 font-medium">Commercial</th>
+          @endrole
+          <th class="py-3 px-4 font-medium">RDV</th>
+          <th class="py-3 px-4 font-medium">Client / Dernier RDV</th>
           <th class="py-3 px-4 font-medium">Statut</th>
           <th class="py-3 px-4 font-medium text-right">Actions</th>
         </tr>
@@ -72,11 +71,20 @@
               <a href="{{ route('reports.show', $report) }}" class="text-ac hover:underline">{{ $report->number }}</a>
             </td>
             <td class="py-3 px-4 text-mu">{{ $report->report_date->format('d/m/Y') }}</td>
-            <td class="py-3 px-4 font-medium">{{ $report->hotel->name }}</td>
-            @if (! auth()->user()->hasRole('Livreur'))
+            <td class="py-3 px-4 font-medium">{{ $report->title ?? 'Rapport du ' . $report->report_date->format('d/m/Y') }}</td>
+            @role('Admin')
               <td class="py-3 px-4 text-mu">{{ $report->employee->name }}</td>
-            @endif
-            <td class="py-3 px-4">{{ $report->quantity }}</td>
+            @endrole
+            <td class="py-3 px-4 text-mu">{{ $report->meetings_count }}</td>
+            <td class="py-3 px-4 text-xs">
+              @php $lastMeeting = $report->meetings->sortByDesc('meeting_at')->first(); @endphp
+              @if ($lastMeeting)
+                <div class="font-medium text-ink">{{ $lastMeeting->client->name }}</div>
+                <div class="text-mu">{{ $lastMeeting->meeting_at->format('d/m/Y H:i') }} — {{ \Illuminate\Support\Str::limit($lastMeeting->details ?? '', 15) }}</div>
+              @else
+                <span class="text-mu">—</span>
+              @endif
+            </td>
             <td class="py-3 px-4">
               @php
                 $badge = match($report->status) {
